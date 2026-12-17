@@ -57,3 +57,12 @@ Notes/limitations:
 1. In **SnowSync**: define the shared protocol data model (mirroring `EpisodeAction`/`SubscriptionChanges`), Firestore schema and security rules, plus an emulator-based test harness.
 2. In **SnowPod**: create the `net:sync:snowsync` module skeleton implementing `ISyncService` behind a feature flag, extend `SynchronizationProvider`, and add authentication UI — keeping gPodder.net/Nextcloud untouched.
 3. Decide JVM-sharing strategy (source-set sharing first, KMP only if necessary) before creating the desktop project.
+
+## Post-review correction (architecture consistency)
+
+A documentation review found that `docs/portability-audit.md` (Android-bound) appeared to contradict `docs/architecture.md`/`docs/desktop-roadmap.md` ("shared sync core"). Source verification showed both were partly wrong:
+
+- `net:sync:service` is **mixed**, not wholly Android-bound: `SyncService`, `SynchronizationQueueImpl` and `SynchronizationQueueStorage` are Android-only, while `EpisodeActionFilter` (merge logic), `GuidValidator` and `LockingAsyncExecutor` are portable (the module's `rxandroid` dependency is never imported there).
+- The "shared sync core" wording was imprecise: what is shared is the **protocol/data model** (`net:sync:service-interface`) and **merge semantics**, not a sync engine. Android keeps its WorkManager engine unchanged; the desktop will implement its own engine and scheduler; both talk to the same SnowSync backend.
+
+`docs/architecture.md`, `docs/desktop-roadmap.md` and `docs/portability-audit.md` were corrected accordingly; no code changes.

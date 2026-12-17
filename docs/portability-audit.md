@@ -22,18 +22,35 @@ Legend: **JVM-clean** = usable on desktop with no or trivial changes; **Android-
 | `playback:base` | Shared-candidate | Small: `PlayerStatus`, `MediaItemAdapter`, `RewindAfterPauseUtils`; depends on Media3 session types via `ui:episodes` |
 | `playback:service` | Android-bound | Media3/ExoPlayer, foreground service, notifications |
 | `playback:cast` | Android-bound | Google Cast |
-| `net:sync:service-interface` | JVM-clean | Pure Java SPI + data types — the shared protocol surface |
+| `net:sync:service-interface` | Shared-candidate | Pure Java SPI + data types; `EpisodeAction`/`EpisodeActionChanges`/`SubscriptionChanges` use `android.util.Log`/`android.text.TextUtils`/`androidx.annotation` (trivially substitutable on JVM); `SynchronizationQueue` interface depends only on `model` |
 | `net:sync:gpoddernet` | Mostly portable | OkHttp-based gpodder.net and Nextcloud clients |
-| `net:sync:service` | Android-bound | WorkManager `Worker`, notifications, RxJava/RxAndroid |
+| `net:sync:service` (module) | Mixed — see per-class breakdown below | Contains both the Android-only sync engine and portable merge logic |
 | `ui:*`, `app`, `app-wearos` | Android-bound | Fragments, Views, Glide, widgets, notifications, Wear OS |
 | `system` | Mixed | Contains both utility and Android-specific helpers |
+
+## Per-class breakdown: `net:sync:service`
+
+Verified against source imports (commit `3ba7f7d7c`):
+
+| Class | Portability | Evidence |
+|---|---|---|
+| `SyncService` | **Android-only** | `androidx.work.Worker`, notifications, permissions, `DBReader`/`DBWriter` (Android SQLite) — this is the Android sync *engine* |
+| `SynchronizationQueueImpl` | **Android-only** | `Context`, WorkManager work requests, `SyncServiceEvent` (EventBus), `UserPreferences` |
+| `SynchronizationQueueStorage` | **Android-only** | `Context` + `SharedPreferences` for the pending-changes queue |
+| `EpisodeActionFilter` | **Portable after trivial substitutions** | Merge logic is pure; uses `android.util.Log`, `androidx.collection.ArrayMap`, `androidx.core.util.Pair` (all replaceable on JVM) |
+| `GuidValidator` | **Fully portable** | Pure Java, no imports beyond the JDK |
+| `LockingAsyncExecutor` | **Portable** | Uses only RxJava3 core (`Completable`, `Schedulers`); the module's `rxandroid` dependency is not imported here |
+
+`net:sync:service` also declares `rxandroid`, but no class in it imports `AndroidSchedulers`; RxAndroid is actually consumed only by `net:discovery`.
+
+**Conclusion:** the module is not shareable as a whole. What is shared is (a) the SPI and data types from `net:sync:service-interface`, and (b) the *semantics* of `EpisodeActionFilter` (last-write-wins merge) and the pending-queue concept. The engines — Android's WorkManager-based `SyncService`/`SynchronizationQueueImpl` and a future desktop scheduler/queue — are separate implementations on each platform, both speaking the same protocol to SnowSync.
 
 ## Cross-cutting Android dependencies
 
 - **Build**: every module applies the Android library plugin via `common.gradle`; JVM reuse requires either KMP conversion or source-set sharing from a non-Android consumer.
 - **Scheduling**: WorkManager drives `SyncService`; desktop needs its own scheduler.
 - **Eventing**: greenrobot EventBus is JVM-compatible; desktop can use it or map to coroutine flows.
-- **RxJava/RxAndroid** in `net:sync:service`: RxAndroid is Android-only.
+- **RxJava/RxAndroid**: `net:sync:service` uses only RxJava3 core (JVM-portable); RxAndroid (`AndroidSchedulers`) is used in `net:discovery` only.
 - **Singletons/Context**: `ClientConfigurator`, `UserPreferences`, `DBReader` assume an Android `Context`.
 
 ## Synchronisation integration point (for SnowSync)
