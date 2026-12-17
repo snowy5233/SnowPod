@@ -1,3 +1,17 @@
+# SnowPod
+
+SnowPod is a fork of [AntennaPod](https://github.com/AntennaPod/AntennaPod), the easy-to-use, flexible and open-source podcast manager for Android.
+
+The goals of SnowPod are:
+
+- Keep the existing Android application fully functional.
+- Add a native Ubuntu/Linux desktop application over time.
+- Support synchronisation through SnowSync, a separate Firebase-based synchronisation backend, alongside the existing gPodder.net and Nextcloud providers.
+
+SnowPod would not exist without AntennaPod and its contributors; upstream attribution is kept throughout the code base and all changes remain under the GPL-3.0. See the architecture documents under `docs/` for the long-term plan.
+
+---
+
 # AntennaPod
 
 [![GitHub check runs](https://img.shields.io/github/actions/workflow/status/AntennaPod/AntennaPod/checks.yml?branch=develop)](https://github.com/AntennaPod/AntennaPod/actions/workflows/checks.yml?query=branch%3Adevelop)
